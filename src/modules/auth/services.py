@@ -7,7 +7,9 @@ from src.modules.auth.schemas import AccessTokenPayload, RefreshTokenPayload
 from src.modules.auth.models import User
 from src.modules.auth.schemas import UserCreate
 from src.core.security import hash_password
-
+import resend
+from src.core.config import settings
+import asyncio
 
 
 async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
@@ -32,12 +34,20 @@ async def create_user_account(db: AsyncSession, user_in: UserCreate) -> User:
     return new_user
 
 async def send_otp_email(email: str, otp: str):
-    """
-    Placeholder for the actual email dispatch logic.
-    Integrate aiosmtplib, SendGrid, or AWS SES here.
-    """
-    # TODO: Replace with actual SMTP/API email dispatch
-    print(f"[EMAIL MOCK] 📧 Sending OTP {otp} to {email}")
+    resend.api_key = settings.RESEND_API_KEY
+
+    params: resend.Emails.SendParams = {
+        "from": f"FUZZ THE API <{settings.EMAIL_FROM}>",
+        "to": [email],
+        "subject": f"Your Verification Code: {otp}",
+        "html": f"<p>Your verification code for <strong>FUZZ THE API</strong> is: <strong>{otp}</strong></p><p>Do not share this code with anyone.</p>",
+    }
+
+    try:
+        await asyncio.to_thread(resend.Emails.send, params)
+    except Exception as e:
+        print(f"Failed to send OTP email: {e}")
+        raise e
 
 async def generate_and_dispatch_otp(redis: ArqRedis, email: str) -> None:
     otp = "".join(str(secrets.randbelow(10)) for _ in range(6))

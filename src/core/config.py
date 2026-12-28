@@ -8,8 +8,9 @@ class Settings(BaseSettings):
     DATABASE_URL:str
     JWT_SECRET: str
     ACCESS_TOKEN_EXPIRE_MINUTES: int
-    # Email related settings to be added later on...
-
+    # Email related settings to be added later on... #added.
+    RESEND_API_KEY: str
+    EMAIL_FROM: str
     model_config = SettingsConfigDict(env_file='.env.development', env_file_encoding='utf-8', extra='ignore')
 
 settings = Settings()

@@ -5,9 +5,11 @@ import time
 import httpx
 import os
 import jsonref
+from fastapi import Depends
 from sqlalchemy import select
 from arq import Retry
 from src.core.database import AsyncSessionLocal
+from src.core.dependencies import get_current_user
 from .generator import generate_attack_payloads
 from .models import FuzzJob, FuzzResult, JobStatus
 from .parser import extract_endpoints, resolve_base_url
@@ -185,7 +187,7 @@ async def run_fuzzer(ctx: dict, job_id: int):
             return False
 
 
-async def send_email_task(ctx: dict, job_id: int, target_email: str):
+async def send_email_task(ctx: dict, job_id: int, target_email: str, user: User = Depends(get_current_user)):
     async with AsyncSessionLocal() as db:
         job_result = await db.execute(select(FuzzJob).where(FuzzJob.id == job_id))
         job = job_result.scalar_one_or_none()
@@ -194,11 +196,11 @@ async def send_email_task(ctx: dict, job_id: int, target_email: str):
             print(f"Cannot email report: Job {job_id} not found.")
             return False
 
-        report_content = await generate_report(db, job_id)
+        report_content = await generate_report(db, job_id, user.id)
         if not report_content:
             return False
 
-        temp_pdf_path = await generate_pdf_report(db, job_id)
+        temp_pdf_path = await generate_pdf_report(db, job_id, user.id)
 
         try:
             await send_security_report(

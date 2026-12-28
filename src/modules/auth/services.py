@@ -1,7 +1,7 @@
 import secrets
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from arq import ArqRedis
+from arq import ArqRedis, Retry
 from src.core.security import verify_refresh_token, generate_access_token, generate_refresh_token
 from src.modules.auth.schemas import AccessTokenPayload, RefreshTokenPayload
 from src.modules.auth.models import User
@@ -33,7 +33,7 @@ async def create_user_account(db: AsyncSession, user_in: UserCreate) -> User:
     
     return new_user
 
-async def send_otp_email(email: str, otp: str):
+async def send_otp_email(ctx: dict, email: str, otp: str):
     resend.api_key = settings.RESEND_API_KEY
 
     params: resend.Emails.SendParams = {
@@ -47,7 +47,8 @@ async def send_otp_email(email: str, otp: str):
         await asyncio.to_thread(resend.Emails.send, params)
     except Exception as e:
         print(f"Failed to send OTP email: {e}")
-        raise e
+        raise Retry(defer=ctx.get('job_try', 1) * 15)
+        
 
 async def generate_and_dispatch_otp(redis: ArqRedis, email: str) -> None:
     otp = "".join(str(secrets.randbelow(10)) for _ in range(6))
